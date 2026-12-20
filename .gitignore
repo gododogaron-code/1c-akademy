@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+
+# Node (web/dist намеренно НЕ игнорируется, чтобы Docker/Amvera собирался за 10 сек без npm install)
+web/node_modules/
+web/.vite/
+
+# Локальные данные пользователя и архивы
+progress.json
+auth_config.json
+*.zip
+.DS_Store
+Thumbs.db
