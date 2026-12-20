@@ -2,14 +2,14 @@
   "name": "1С:E-Com Academy — 1С 8.3 E-Commerce",
   "short_name": "1С E-Com",
   "description": "Автономная учебная среда для подготовки к позиции разработчика 1С:Предприятие 8.3 в e-commerce и доставке продуктов",
-  "start_url": "/",
+  "start_url": "./",
   "display": "standalone",
   "background_color": "#0f172a",
   "theme_color": "#d97706",
   "lang": "ru",
   "icons": [
     {
-      "src": "/icon.svg",
+      "src": "./icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"

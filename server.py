@@ -214,6 +214,8 @@ class Academy1CHandler(BaseHTTPRequestHandler):
             mime = "application/manifest+json; charset=utf-8"
         elif target.suffix == ".svg":
             mime = "image/svg+xml"
+        elif target.suffix == ".wasm":
+            mime = "application/wasm"
         elif mime is None:
             mime = "application/octet-stream"
 

@@ -9,6 +9,7 @@ import { PracticeView } from './components/PracticeView';
 import { CareerView } from './components/CareerView';
 import { PhoneConnectModal } from './components/PhoneConnectModal';
 import { AuthStatus, PinGate, SecurityModal } from './components/PinGate';
+import { detectBackendServer } from './engines/runtimeApi';
 import { useProgress } from './hooks/useProgress';
 import { ALL_LESSONS, CURRICULUM_MODULES } from './data/curriculum';
 import { BSL_DRILLS, QUERY_DRILLS } from './data/drills';
@@ -67,6 +68,7 @@ export function App() {
   const {
     progress,
     serverSynced,
+    syncNotice,
     pullFromServer,
     toggleLesson,
     markQueryDrillSolved,
@@ -203,22 +205,26 @@ export function App() {
 
   const prevSnap = history.length > 0 ? history[history.length - 1] : null;
 
-  const refreshAuth = () => {
-    fetch('/api/auth/status', { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data: AuthStatus | null) => {
-        if (data) {
-          setAuthStatus(data);
-          if (!data.requirePin || data.authenticated) {
-            pullFromServer();
-          }
-        } else {
-          setAuthStatus({ requirePin: false, hasPin: false, authenticated: true, isCloud: false, envPinLocked: false });
+  const refreshAuth = async () => {
+    const hasBackend = await detectBackendServer();
+    if (!hasBackend) {
+      setAuthStatus({ requirePin: false, hasPin: false, authenticated: true, isCloud: false, envPinLocked: false });
+      return;
+    }
+    try {
+      const r = await fetch('/api/auth/status', { cache: 'no-store' });
+      const data: AuthStatus | null = r.ok ? await r.json() : null;
+      if (data) {
+        setAuthStatus(data);
+        if (!data.requirePin || data.authenticated) {
+          pullFromServer();
         }
-      })
-      .catch(() => {
+      } else {
         setAuthStatus({ requirePin: false, hasPin: false, authenticated: true, isCloud: false, envPinLocked: false });
-      });
+      }
+    } catch {
+      setAuthStatus({ requirePin: false, hasPin: false, authenticated: true, isCloud: false, envPinLocked: false });
+    }
   };
 
   useEffect(() => {
@@ -261,6 +267,11 @@ export function App() {
       />
 
       <main className="main-content">
+        {syncNotice && (
+          <div className="check-banner check-pass" style={{ marginTop: 0, marginBottom: 12 }}>
+            ✅ {syncNotice}
+          </div>
+        )}
         {(prevSnap || activeTab !== 'curriculum') && (
           <div className="top-context-bar">
             <div>
@@ -364,7 +375,11 @@ export function App() {
         )}
       </main>
 
-      <PhoneConnectModal isOpen={phoneModalOpen} onClose={() => setPhoneModalOpen(false)} />
+      <PhoneConnectModal
+        isOpen={phoneModalOpen}
+        onClose={() => setPhoneModalOpen(false)}
+        progress={progress}
+      />
       <SecurityModal
         isOpen={securityModalOpen}
         envPinLocked={authStatus.envPinLocked}

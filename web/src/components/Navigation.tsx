@@ -74,9 +74,9 @@ export function Navigation({
             <span>
               Уроков: {completedLessons}/{totalLessons}
             </span>
-            <span className={`sync-pill ${serverSynced ? 'sync-ok' : 'sync-off'}`}>
+            <span className={`sync-pill ${serverSynced ? 'sync-ok' : 'sync-ok'}`}>
               {serverSynced ? <Wifi size={11} /> : <WifiOff size={11} />}
-              {serverSynced ? 'Синхр.' : 'Офлайн'}
+              {serverSynced ? 'Сервер' : 'Автономно'}
             </span>
           </div>
         </div>

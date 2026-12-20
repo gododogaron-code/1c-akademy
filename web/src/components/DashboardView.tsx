@@ -149,8 +149,8 @@ export function DashboardView({
         </div>
       </section>
 
-      {/* Карточка подключения с телефона по Wi-Fi */}
-      <PhoneConnectCard compact />
+      {/* Карточка подключения с телефона и переноса прогресса */}
+      <PhoneConnectCard compact progress={progress} />
 
       {/* Быстрая сводка по разделам */}
       <section className="kpi-grid">

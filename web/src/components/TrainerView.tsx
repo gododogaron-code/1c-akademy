@@ -13,6 +13,13 @@ import {
   Terminal,
 } from 'lucide-react';
 import { BSL_DRILLS, QUERY_DRILLS } from '../data/drills';
+import {
+  check1CQueryDrill,
+  checkBslDrill,
+  getQuerySchemaLocal,
+  run1CQuery,
+  runBslCode,
+} from '../engines/runtimeApi';
 import { UserProgress } from '../types';
 import { RichText } from './RichText';
 
@@ -120,7 +127,7 @@ export function TrainerView({
   );
 
   const [showSchema, setShowSchema] = useState(false);
-  const [schemaTables, setSchemaTables] = useState<SchemaTable[]>([]);
+  const [schemaTables] = useState<SchemaTable[]>(() => getQuerySchemaLocal().tables);
   const [showHint, setShowHint] = useState(false);
   const [showSolution, setShowSolution] = useState(false);
   const [showSql, setShowSql] = useState(false);
@@ -138,15 +145,6 @@ export function TrainerView({
     if (initialMode === 'query-drills' && initialDrillId) setSelectedQueryId(initialDrillId);
     if (initialMode === 'bsl-drills' && initialDrillId) setSelectedBslId(initialDrillId);
   }, [initialMode, initialDrillId]);
-
-  useEffect(() => {
-    fetch('/api/query/schema')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (data?.tables) setSchemaTables(data.tables);
-      })
-      .catch(() => {});
-  }, []);
 
   const activeQueryDrill =
     QUERY_DRILLS.find((d) => d.id === selectedQueryId) ?? QUERY_DRILLS[0];
@@ -199,29 +197,20 @@ export function TrainerView({
     setBslCheck(null);
     try {
       if (currentLang === 'query') {
-        const resp = await fetch('/api/query/run', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ query: currentCode }),
-        });
-        const data: QueryRunRes = await resp.json();
+        const data = await run1CQuery(currentCode);
         setQueryResult(data);
         setBslResult(null);
       } else {
-        const resp = await fetch('/api/bsl/run', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ code: currentCode }),
-        });
-        const data: BslRunRes = await resp.json();
+        const data = runBslCode(currentCode);
         setBslResult(data);
         setQueryResult(null);
       }
-    } catch {
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
       if (currentLang === 'query') {
         setQueryResult({
           ok: false,
-          error: 'Нет связи с локальным сервером server.py. Убедись, что платформа запущена через start-platform.bat.',
+          error: `Ошибка движка запросов: ${msg}`,
           columns: [],
           rows: [],
           translatedSql: '',
@@ -232,7 +221,7 @@ export function TrainerView({
         setBslResult({
           ok: false,
           stdout: '',
-          error: 'Нет связи с локальным сервером server.py.',
+          error: `Ошибка движка BSL: ${msg}`,
           steps: 0,
           stats: { mapsCreated: 0, tablesCreated: 0, tableIndexesAdded: 0, arraysCreated: 0 },
         });
@@ -246,39 +235,27 @@ export function TrainerView({
     setRunning(true);
     try {
       if (mode === 'query-drills') {
-        const resp = await fetch('/api/query/check', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            query: currentCode,
-            referenceQuery: activeQueryDrill.referenceQuery,
-            params: activeQueryDrill.params,
-            requiredKeywords: activeQueryDrill.requiredKeywords,
-            orderSensitive: activeQueryDrill.orderSensitive,
-          }),
+        const data = await check1CQueryDrill({
+          query: currentCode,
+          referenceQuery: activeQueryDrill.referenceQuery,
+          params: activeQueryDrill.params,
+          requiredKeywords: activeQueryDrill.requiredKeywords,
+          orderSensitive: activeQueryDrill.orderSensitive,
         });
-        const data: QueryCheckRes = await resp.json();
         setQueryCheck(data);
         setQueryResult(data.userResult);
         if (data.passed) onMarkQuerySolved(activeQueryDrill.id);
       } else if (mode === 'bsl-drills') {
-        const resp = await fetch('/api/bsl/check', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            code: currentCode,
-            testCode: activeBslDrill.testCode,
-            expectedStdout: activeBslDrill.expectedStdout,
-            requireMapOrIndex: activeBslDrill.requireMapOrIndex,
-          }),
+        const data = checkBslDrill({
+          code: currentCode,
+          testCode: activeBslDrill.testCode,
+          expectedStdout: activeBslDrill.expectedStdout,
+          requireMapOrIndex: activeBslDrill.requireMapOrIndex,
         });
-        const data: BslCheckRes = await resp.json();
         setBslCheck(data);
         setBslResult(data);
         if (data.passed) onMarkBslSolved(activeBslDrill.id);
       }
-    } catch {
-      // handled gracefully
     } finally {
       setRunning(false);
     }

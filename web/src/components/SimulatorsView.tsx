@@ -16,6 +16,7 @@ import {
   SKD_DEMO_DATA,
   SkdSalesRow,
 } from '../data/simulators';
+import { callMock1C, getMock1CState, resetMock1C } from '../engines/runtimeApi';
 import { UserProgress } from '../types';
 import { CodeBlock1C } from './CodeBlock1C';
 import { RichText } from './RichText';
@@ -84,12 +85,7 @@ export function SimulatorsView({
   const [sending, setSending] = useState(false);
 
   const loadMockSnapshot = () => {
-    fetch('/api/mock-1c/state')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (d) setMockSnapshot(d);
-      })
-      .catch(() => {});
+    setMockSnapshot(getMock1CState());
   };
 
   useEffect(() => {
@@ -110,48 +106,42 @@ export function SimulatorsView({
   const handleSendHttp = async () => {
     setSending(true);
     setMissionBanner('');
-    const t0 = performance.now();
     try {
       let headers: Record<string, string> = {};
       if (httpHeadersText.trim()) {
         headers = JSON.parse(httpHeadersText);
       }
-      if (httpMethod !== 'GET') {
-        headers['Content-Type'] = 'application/json';
+      let parsedBody: unknown = undefined;
+      if (httpMethod !== 'GET' && httpBody.trim()) {
+        parsedBody = JSON.parse(httpBody);
       }
-      const resp = await fetch(`/api/mock-1c/hs/ecom/v1${httpPath}`, {
-        method: httpMethod,
-        headers,
-        body: httpMethod === 'GET' ? undefined : httpBody || '{}',
-      });
-      const data = await resp.json();
-      const elapsedMs = Math.round(performance.now() - t0);
-      setHttpResp({ status: resp.status, body: data, elapsedMs });
+      const res = await callMock1C(httpMethod, httpPath, headers, parsedBody);
+      setHttpResp(res);
       loadMockSnapshot();
 
-      const statusMatches = resp.status === activeMission.expectedStatus;
+      const statusMatches = res.status === activeMission.expectedStatus;
       const fieldMatches =
         !activeMission.expectedField ||
-        (data && typeof data === 'object' && activeMission.expectedField in data);
+        (res.body && typeof res.body === 'object' && activeMission.expectedField in res.body);
       if (statusMatches && fieldMatches) {
         onCompleteApiMission(activeMission.id);
         setMissionBanner(
-          `✅ Миссия выполнена! Получен статус ${resp.status} и ожидаемая структура ответа.`
+          `✅ Миссия выполнена! Получен статус ${res.status} и ожидаемая структура ответа.`
         );
       } else {
         setMissionBanner(
-          `Получен статус ${resp.status}. Для текущей миссии ожидается статус ${activeMission.expectedStatus}.`
+          `Получен статус ${res.status}. Для текущей миссии ожидается статус ${activeMission.expectedStatus}.`
         );
       }
     } catch (err) {
-      setHttpResp({ status: 0, body: { error: String(err) }, elapsedMs: 0 });
+      setHttpResp({ status: 400, body: { error: 'INVALID_JSON', detail: String(err) }, elapsedMs: 1 });
     } finally {
       setSending(false);
     }
   };
 
-  const handleResetMock = async () => {
-    await fetch('/api/mock-1c/reset', { method: 'POST' });
+  const handleResetMock = () => {
+    resetMock1C();
     loadMockSnapshot();
     setHttpResp(null);
     setMissionBanner('Мок-база 1С сброшена к начальному состоянию.');
